@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>C1- Obiect Controlabil</title>
+<title>C2- Obiecte random</title>
 
 <script type="importmap">
 {
@@ -12,8 +12,10 @@
 }
 </script>
 
+
 <style>
 body{
+
 margin:0;
 overflow:hidden;
 background:black;
@@ -81,6 +83,7 @@ asfalt.repeat.set(40, 1);
 const blocTex = loader.load("bloc.jpg"); 
 const treeTex = loader.load("tree.png");
 const lampTex = loader.load("lamp.png");
+const birdTex = loader.load("bird.png");
 
 // Date heightmap reutilizate pentru aliniere obiecte si miscarea masinii
 let heightmapData = null;
@@ -178,6 +181,7 @@ function createTree(x, z, scale = 1) {
         }
     });
     scene.add(tree);
+
     objectsToSnap.push(tree);
     // Collider subtire doar pe trunchi
     staticColliders.push({
@@ -368,11 +372,177 @@ function isCarCollidingBuildings() {
     return false;
 }
 
+// DETECTIE COLIZIUNI MASINA VS CAINE
+const carDogBox = new THREE.Box3();
+function isCarCollidingDog() {
+    updateCarCollider();
+    updateDogCollider();
+    carDogBox.copy(carBox).expandByScalar(0.25);
+    return carDogBox.intersectsBox(dogBox);
+}
+
+// DETECTIE COLIZIUNI CAINE VS MASINA
+function isDogCollidingCar() {
+    updateCarCollider();
+    updateDogCollider();
+    carDogBox.copy(carBox).expandByScalar(0.25);
+    return dogBox.intersectsBox(carDogBox);
+}
+
 // PARAMETRI CONTROL MASINA
 const carMoveState = {
     moveSpeed: 0.35,
     turnRate: 0.03
 };
+
+// =====================================
+// PASARI CU MISCARE ALEATOARE
+// =====================================
+
+const birds = [];
+
+const birdMat = new THREE.MeshLambertMaterial({
+    map: birdTex,
+    transparent: true,
+    alphaTest: 0.5,
+    side: THREE.DoubleSide
+});
+
+const birdGeo = new THREE.PlaneGeometry(3, 1.5);
+
+for(let i = 0; i < 6; i++) {
+
+    const bird = new THREE.Mesh(
+        birdGeo,
+        birdMat
+    );
+
+    bird.position.set(
+        Math.random() * 120 - 60,
+        25 + Math.random() * 15,
+        Math.random() * 120 - 60
+    );
+
+    bird.castShadow = true;
+
+    bird.userData.direction =
+        new THREE.Vector3(
+            Math.random() - 0.5,
+            0,
+            Math.random() - 0.5
+        ).normalize();
+
+    bird.userData.speed =
+        0.12 + Math.random() * 0.08;
+
+    scene.add(bird);
+    birds.push(bird);
+}
+
+// =====================================
+// CAINE CU MISCARE PRESTABILITA
+// =====================================
+
+const dog = new THREE.Group();
+scene.add(dog);
+
+const dogMaterial = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
+const dogDarkMaterial = new THREE.MeshLambertMaterial({ color: 0x553311 });
+const dogLightMaterial = new THREE.MeshLambertMaterial({ color: 0x996633 });
+
+const dogBody = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 1.4, 1.7),
+    dogMaterial
+);
+dogBody.position.y = 0.05;
+dogBody.castShadow = true;
+dogBody.receiveShadow = true;
+dog.add(dogBody);
+
+const dogChest = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 1.1, 1.5),
+    dogLightMaterial
+);
+dogChest.position.set(1.05, 0.1, 0);
+dogChest.castShadow = true;
+dogChest.receiveShadow = true;
+dog.add(dogChest);
+
+const dogHead = new THREE.Mesh(
+    new THREE.BoxGeometry(1.15, 1.0, 1.0),
+    dogLightMaterial
+);
+dogHead.position.set(2.35, 0.25, 0);
+dogHead.castShadow = true;
+dogHead.receiveShadow = true;
+dog.add(dogHead);
+
+const dogSnout = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.35, 0.45),
+    new THREE.MeshLambertMaterial({ color: 0xc89a6a })
+);
+dogSnout.position.set(3.0, 0.05, 0);
+dogSnout.castShadow = true;
+dogSnout.receiveShadow = true;
+dog.add(dogSnout);
+
+for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.55, 5),
+        dogDarkMaterial
+    );
+    ear.position.set(2.05, 0.9, side * 0.33);
+    ear.rotation.z = side * 0.35;
+    ear.castShadow = true;
+    ear.receiveShadow = true;
+    dog.add(ear);
+}
+
+for (const x of [-1.15, 1.15]) {
+    for (const z of [-0.45, 0.45]) {
+        const leg = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.16, 0.95, 8),
+            dogMaterial
+        );
+        leg.position.set(x, -0.85, z);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        dog.add(leg);
+    }
+}
+
+const dogTail = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.12, 1.0, 7),
+    dogMaterial
+);
+dogTail.position.set(-1.9, 0.5, 0);
+dogTail.rotation.z = Math.PI / 2.7;
+dogTail.castShadow = true;
+dogTail.receiveShadow = true;
+dog.add(dogTail);
+
+// COLLIDER CAINE
+const dogBox = new THREE.Box3();
+
+function updateDogCollider() {
+    dogBox.setFromObject(dog).expandByScalar(0.15);
+}
+
+const dogYawOffset = Math.PI/2 + Math.PI;
+const dogPrevPosition = new THREE.Vector3();
+const dogMoveSpeed = 0.012;
+const dogHeightOffset = 1.35;
+const dogOrbitCenter = new THREE.Vector3(0, 0, -10);
+const dogOrbitRadii = new THREE.Vector2(10, 14);
+let dogAngle = 0;
+
+dog.position.set(
+    dogOrbitCenter.x + dogOrbitRadii.x,
+    dogHeightOffset,
+    dogOrbitCenter.z
+);
+dogPrevPosition.copy(dog.position);
+updateDogCollider();
 
 // Generare Cladiri
 createBuilding(-90, 0, 15, 25, 30);      
@@ -380,6 +550,7 @@ createBuilding(-90, 35, 12, 15, 20);
 createBuilding(-90, -35, 12, 15, 20);    
 createBuilding(85, -50, 20, 35, 20, Math.PI/6); 
 createBuilding(105, -30, 14, 26, 24);
+
 // Generare Pomi
 createTree(0, 0, 1.2);       
 createTree(15, 20, 0.9);     
@@ -458,6 +629,10 @@ img.onload = function(){
     });
 
     car.position.y = sampleHeightAt(car.position.x, car.position.z);
+
+    if (dog) {
+        dog.position.y = sampleHeightAt(dog.position.x, dog.position.z) + dogHeightOffset;
+    }
 };
 
 // CONTROL CAMERA WASD
@@ -497,6 +672,7 @@ document.addEventListener("mousemove", (e) => {
     updateCameraDirection();
 });
 
+
 // LOOP ANIMATIE
 function animate(){
     requestAnimationFrame(animate);
@@ -512,6 +688,8 @@ function animate(){
     if(keys["d"]) camera.position.addScaledVector(right,speed);
     if(keys["q"]) camera.position.y += verticalSpeed;
     if(keys["e"]) camera.position.y -= verticalSpeed;
+
+    updateDogCollider();
 
     // Control masina simplificat: sageti sus/jos miscare directa, stanga/dreapta viraj
     let moveInput = 0;
@@ -532,12 +710,80 @@ function animate(){
         car.position.z += Math.cos(car.rotation.y) * step;
         car.position.y = sampleHeightAt(car.position.x, car.position.z);
 
-        if (isCarCollidingBuildings()) {
+        if (isCarCollidingBuildings() || isCarCollidingDog()) {
             car.position.set(prevX, prevY, prevZ);
             car.rotation.y = prevRot;
         }
     }
+
+    // Cainele urmareste o bucla eliptica in interiorul ovalului
+    const baseAngle = dogAngle + dogMoveSpeed;
+    let finalAngle = baseAngle;
+    const maxAttempts = 8;
+
+    for (let i = 0; i < maxAttempts; i++) {
+        const cosA = Math.cos(finalAngle);
+        const sinA = Math.sin(finalAngle);
+        const nextX = dogOrbitCenter.x + dogOrbitRadii.x * cosA;
+        const nextZ = dogOrbitCenter.z + dogOrbitRadii.y * sinA;
+
+        dog.position.set(nextX, dog.position.y, nextZ);
+        dog.position.y = sampleHeightAt(dog.position.x, dog.position.z) + dogHeightOffset;
+        updateDogCollider();
+
+        if (!isDogCollidingCar()) {
+            const velX = nextX - dogPrevPosition.x;
+            const velZ = nextZ - dogPrevPosition.z;
+            if (velX !== 0 || velZ !== 0) {
+                dog.rotation.set(0, Math.atan2(velX, velZ) + dogYawOffset, 0);
+            }
+            dogPrevPosition.copy(dog.position);
+            dogAngle = finalAngle;
+            break;
+        }
+
+        finalAngle += dogMoveSpeed * 0.6;
+    }
     
+    // MISCARE ALEATOARE PASARI
+    birds.forEach(bird => {
+
+        bird.position.addScaledVector(
+            bird.userData.direction,
+            bird.userData.speed
+        );
+
+        bird.position.y +=
+            Math.sin(
+                Date.now() * 0.003 +
+                bird.position.x
+            ) * 0.03;
+
+        if(Math.random() < 0.003){
+
+            bird.userData.direction.set(
+                Math.random() - 0.5,
+                0,
+                Math.random() - 0.5
+            ).normalize();
+        }
+
+        bird.lookAt(
+            bird.position.clone().add(
+                bird.userData.direction
+            )
+        );
+
+        if(
+            Math.abs(bird.position.x) > 140 ||
+            Math.abs(bird.position.z) > 140
+        ){
+            bird.userData.direction.multiplyScalar(-1);
+        }
+    });
+
+
+
     camera.lookAt(camera.position.clone().add(camDir));
     renderer.render(scene,camera);
 }
